@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard ตรวจสถานที่</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  font-family: 'Prompt', sans-serif;
+  background: #f7f7f7;
+  margin: 0;
+  padding: 20px;
+  color: #333;
+}
+
+.container {
+  max-width: 1200px;
+  margin: auto;
+}
+
+h2 {
+  margin-bottom: 10px;
+}
+
+.card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+}
+
+.kpi {
+  font-size: 28px;
+  font-weight: bold;
+  color: #4CAF50;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+canvas {
+  max-height: 300px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="card">
+    <h2>จำนวนสถานที่ที่ตรวจทั้งหมด</h2>
+    <div class="kpi" id="total"></div>
+  </div>
+
+  <div class="card">
+    <h2>จำนวนร้านแต่ละอำเภอ</h2>
+    <canvas id="barChart"></canvas>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>วัตถุประสงค์การตรวจ</h2>
+      <canvas id="purposeChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>ปัญหาที่พบ</h2>
+      <canvas id="problemChart"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// 🔥 ใส่ CSV ของคุณตรงนี้
+const CSV_URL = "PUT_YOUR_CSV_LINK_HERE";
+
+fetch(CSV_URL)
+  .then(res => res.text())
+  .then(data => {
+    const rows = data.split("\n").map(r => r.split(","));
+    const headers = rows[0];
+    const dataRows = rows.slice(1);
+
+    const idxDistrict = headers.indexOf("ที่อยู่ร้าน (อำเภอ)");
+    const idxPurpose = headers.indexOf("วัตถุประสงค์การตรวจ");
+    const idxLabel = headers.indexOf("ข้อมูลบนฉลากครบถ้วนกี่ตัวอย่าง (เฉพาะตัวเลข)");
+    const idxDrug = headers.indexOf("ตรวจพบยาอันตราย/ยาบรรจุเสร็จ ภายในร้าน");
+    const idxCosmetic = headers.indexOf("ตรวจพบเครื่องสำอางห้ามผลิต นำเข้า หรือขาย");
+
+    let districtCount = {};
+    let purposeCount = {};
+    let problemCount = {
+      "ฉลากไม่ครบถ้วน": 0,
+      "พบยาอันตราย": 0,
+      "พบเครื่องสำอางผิดกฎหมาย": 0
+    };
+
+    dataRows.forEach(r => {
+      if(r.length < headers.length) return;
+
+      // อำเภอ
+      const district = r[idxDistrict];
+      if(district){
+        districtCount[district] = (districtCount[district] || 0) + 1;
+      }
+
+      // วัตถุประสงค์
+      const purpose = r[idxPurpose];
+      if(purpose){
+        purposeCount[purpose] = (purposeCount[purpose] || 0) + 1;
+      }
+
+      // ปัญหา
+      let label = parseInt(r[idxLabel]) || 0;
+      let notComplete = 10 - label;
+      problemCount["ฉลากไม่ครบถ้วน"] += notComplete;
+
+      if(r[idxDrug] === "พบ"){
+        problemCount["พบยาอันตราย"]++;
+      }
+
+      if(r[idxCosmetic] === "พบ"){
+        problemCount["พบเครื่องสำอางผิดกฎหมาย"]++;
+      }
+    });
+
+    // KPI
+    document.getElementById("total").innerText = dataRows.length + " แห่ง";
+
+    // Bar Chart
+    new Chart(document.getElementById("barChart"), {
+      type: "bar",
+      data: {
+        labels: Object.keys(districtCount),
+        datasets: [{
+          data: Object.values(districtCount)
+        }]
+      }
+    });
+
+    // Purpose Pie
+    new Chart(document.getElementById("purposeChart"), {
+      type: "pie",
+      data: {
+        labels: Object.keys(purposeCount),
+        datasets: [{
+          data: Object.values(purposeCount)
+        }]
+      }
+    });
+
+    // Problem Pie
+    new Chart(document.getElementById("problemChart"), {
+      type: "pie",
+      data: {
+        labels: Object.keys(problemCount),
+        datasets: [{
+          data: Object.values(problemCount)
+        }]
+      }
+    });
+
+  });
+</script>
+</body>
+</html>
